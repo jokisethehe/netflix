@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Netflix Parody - The Archives</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="assets/logo.png">
+    
+    <!-- Import Font: Inter & Bebas Neue -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* CSS Reset & Variables */
+        :root {
+            --netflix-red: #E50914;
+            --bg-color: #141414;
+            --text-color: #fff;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+
+        /* Screen Management */
+        .screen { display: none; width: 100vw; min-height: 100vh; }
+        .screen.active { display: block; animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* 1. Intro Screen */
+        #intro-screen { background: #000; position: relative; }
+        #intro-video { width: 100%; height: 100vh; object-fit: cover; }
+
+        /* Loading Overlay */
+        #loading-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: var(--bg-color); z-index: 999; display: none;
+            justify-content: center; align-items: center; opacity: 0; transition: opacity 0.5s;
+        }
+        .spinner {
+            width: 50px; height: 50px; border: 4px solid rgba(229, 9, 20, 0.3);
+            border-top: 4px solid var(--netflix-red); border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* 2. Profile Screen */
+        #profile-screen { 
+            text-align: center; display: none; flex-direction: column; 
+            justify-content: center; align-items: center; position: relative;
+        }
+        #profile-screen.active { display: flex; }
+        .profile-top-logo { position: absolute; top: 30px; left: 50px; height: 35px; cursor: pointer; }
+        h1 { font-size: 3.5vw; font-weight: 500; margin-bottom: 2rem; letter-spacing: 1px; }
+        .profiles { display: flex; gap: 2vw; justify-content: center; flex-wrap: wrap; margin-bottom: 4rem;}
+        
+        .profile { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform 0.3s; position: relative; }
+        .profile-vid-container {
+            width: 10vw; height: 10vw; min-width: 120px; min-height: 120px;
+            border-radius: 4px; overflow: hidden; border: 3px solid transparent;
+            transition: 0.3s; position: relative;
+        }
+        .profile:hover .profile-vid-container { border-color: white; }
+        .profile-vid-container video { width: 100%; height: 100%; object-fit: cover; }
+        .profile-name { margin-top: 15px; color: #808080; font-size: 1.2vw; transition: 0.3s; }
+        .profile:hover .profile-name { color: white; }
+
+        /* Edit Profile Mode */
+        .profile.editing .profile-vid-container::after {
+            content: '✎'; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center;
+            font-size: 40px; color: white; border: 1px solid rgba(255,255,255,0.5);
+        }
+        .manage-btn {
+            background: transparent; color: #808080; border: 1px solid #808080;
+            padding: 10px 30px; font-size: 1.2vw; font-family: 'Inter', sans-serif;
+            letter-spacing: 2px; cursor: pointer; transition: 0.3s; text-transform: uppercase;
+        }
+        .manage-btn:hover { color: white; border-color: white; }
+
+        /* 3. Home Screen */
+        header {
+            position: fixed; top: 0; width: 100%; padding: 20px 4%;
+            display: flex; align-items: center; z-index: 50;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8) 0%, transparent 100%);
+            transition: background 0.4s;
+        }
+        header.scrolled { background: #141414; }
+        .nav-logo-img { height: 25px; cursor: pointer; }
+        .nav-links { margin-left: 40px; display: flex; gap: 20px; font-size: 14px; font-weight: 400; }
+        .nav-links a { color: #e5e5e5; text-decoration: none; transition: 0.3s; }
+        .nav-links a:hover { color: #fff; }
+
+        .hero { position: relative; width: 100%; height: 100vh; }
+        .hero video { width: 100%; height: 100%; object-fit: cover; }
+        .hero-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to right, rgba(0,0,0,0.8) 0%, transparent 60%),
+                        linear-gradient(to top, #141414 0%, transparent 20%);
+        }
+        .hero-content { position: absolute; bottom: 25%; left: 4%; max-width: 45%; z-index: 10; }
+        .hero-title { font-size: 4.5vw; font-weight: 900; margin-bottom: 15px; line-height: 1.1; text-shadow: 2px 2px 4px rgba(0,0,0,0.6); }
+        .hero-desc { font-size: 1.2vw; margin-bottom: 25px; line-height: 1.5; font-weight: 400; text-shadow: 1px 1px 2px rgba(0,0,0,0.6); }
+        .btn-group { display: flex; gap: 15px; }
+        .btn { padding: 12px 30px; font-size: 1.2vw; font-weight: 700; border: none; border-radius: 4px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: 0.2s; font-family: 'Inter', sans-serif;}
+        .btn-play { background: white; color: black; }
+        .btn-play:hover { background: rgba(255,255,255,0.75); }
+        .btn-info { background: rgba(109, 109, 110, 0.7); color: white; }
+        .btn-info:hover { background: rgba(109, 109, 110, 0.4); }
+        .svg-icon { width: 24px; height: 24px; fill: currentColor; }
+
+        /* Rows Setup */
+        .row { margin-bottom: 4vw; position: relative; z-index: 20; }
+        .row-title { font-size: 1.4vw; font-weight: 700; margin-bottom: 5px; padding: 0 4%; }
+        
+        .cards {
+            display: flex; gap: 0.8vw; overflow-x: auto; padding: 20px 4%;
+            scrollbar-width: none; scroll-behavior: smooth;
+        }
+        .cards::-webkit-scrollbar { display: none; }
+        .cards::after { content: ''; min-width: 2%; display: block; }
+
+        /* Standard Cards */
+        .card {
+            min-width: 16vw; height: 9vw; position: relative; border-radius: 4px;
+            transition: transform 0.3s; cursor: pointer; background: #222; overflow: hidden;
+        }
+        .card:hover { transform: scale(1.3); z-index: 5; box-shadow: 0 4px 15px rgba(0,0,0,0.8); }
+        .card img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; position: absolute; top:0; left:0; z-index: 1;}
+        
+        /* Overlay Dummy (Coming Soon) */
+        .dummy-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.4));
+            z-index: 2; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .card:hover .dummy-overlay { opacity: 1; }
+        .dummy-title { font-weight: 700; font-size: 1.1vw; text-align: center; padding: 0 10px; margin-top: 10px; }
+        .dummy-sub { font-size: 0.8vw; color: #a3a3a3; margin-top: 5px; font-weight: 500;}
+
+        /* Rank Numbers for Top 5 */
+        .top-10-row { margin-top: 2vw; }
+        .top-10-row .card { 
+            min-width: 14vw; height: 21vw; margin-left: 2.5vw; 
+            border-radius: 6px; overflow: visible; background: transparent;
+        }
+        .top-10-row .card img, .top-10-row .card video { 
+            left: 20%; width: 80%; height: 100%; border-radius: 6px;
+            object-fit: cover; z-index: 2; transition: opacity 0.3s;
+        }
+        .top-10-row .card video { z-index: 1; opacity: 0; }
+        .top-10-row .card:hover img { opacity: 0; }
+        .top-10-row .card:hover video { opacity: 1; z-index: 3; }
+        
+        .rank-number {
+            font-family: 'Bebas Neue', cursive;
+            position: absolute; left: -35%; bottom: -12px; font-size: 22vw; 
+            color: black; -webkit-text-stroke: 4px #595959; line-height: 0.8; z-index: 4; pointer-events: none;
+            letter-spacing: -5px; transition: 0.3s;
+        }
+        .top-10-row .card:hover .rank-number { -webkit-text-stroke: 4px #fff; }
+
+        /* 4. Modals */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 100; display: none;
+            justify-content: center; align-items: flex-start; padding-top: 5vh; overflow-y: auto;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background: #181818; width: 100%; max-width: 850px; border-radius: 10px;
+            overflow: hidden; box-shadow: 0 15px 40px rgba(0,0,0,0.5); position: relative;
+            animation: popIn 0.3s ease-out; margin-bottom: 5vh;
+        }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .close-modal {
+            position: absolute; top: 15px; right: 15px; width: 36px; height: 36px;
+            background: #181818; border-radius: 50%; display: flex; justify-content: center;
+            align-items: center; cursor: pointer; z-index: 10; font-weight: 500; font-size: 18px;
+            border: 2px solid transparent; transition: 0.2s;
+        }
+        .close-modal:hover { border-color: white; background: #2b2b2b;}
+        .modal-header { width: 100%; height: 450px; position: relative; background: #000; }
+        .modal-header video { width: 100%; height: 100%; object-fit: cover; }
+        .modal-header-gradient {
+            position: absolute; bottom: 0; width: 100%; height: 40%;
+            background: linear-gradient(to top, #181818 0%, transparent 100%);
+        }
+        .modal-body { padding: 0 40px 40px 40px; position: relative; z-index: 2; margin-top: -50px;}
+        .modal-meta { display: flex; gap: 10px; color: #bcbcbc; font-size: 16px; margin-bottom: 15px; align-items: center; font-weight: 500;}
+        .match { color: #46d369; font-weight: 700; }
+        .age-rating { border: 1px solid #bcbcbc; padding: 1px 6px; font-size: 14px; }
+        .hd-badge { border: 1px solid #bcbcbc; padding: 1px 4px; font-size: 12px; border-radius: 3px; }
+        .modal-desc { font-size: 16px; line-height: 1.6; margin-bottom: 20px; width: 65%; font-weight: 400;}
+        .modal-info-right { position: absolute; right: 40px; top: 0; width: 30%; color: #777; font-size: 14px; line-height: 1.6;}
+        .modal-info-right span { color: #fff; }
+
+        /* 5. Fullscreen Player */
+        #player-screen { 
+            background: #000; position: fixed; top:0; left:0; width: 100vw; height: 100vh;
+            z-index: 200; display: none; flex-direction: column; justify-content: center; align-items: center;
+        }
+        #player-screen.active { display: flex; }
+        .player-video { width: 100%; height: 100%; object-fit: contain; }
+        
+        .player-ui-wrapper {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: space-between;
+            opacity: 0; transition: opacity 0.4s; z-index: 10;
+        }
+        #player-screen:hover .player-ui-wrapper { opacity: 1; }
+
+        .player-header {
+            width: 100%; padding: 30px 40px; display: flex; align-items: center; gap: 20px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8) 0%, transparent 100%);
+        }
+        .back-arrow { cursor: pointer; transition: 0.2s; color: white; display: flex; align-items: center;}
+        .back-arrow:hover { transform: scale(1.1); }
+        .player-title { font-weight: 700; font-size: 18px; }
+
+        .player-controls {
+            width: 100%; padding: 20px 40px 30px 40px;
+            background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 100%);
+        }
+        .timeline { width: 100%; height: 4px; background: rgba(255,255,255,0.3); cursor: pointer; margin-bottom: 25px; position: relative; border-radius: 2px;}
+        .timeline-progress { height: 100%; background: var(--netflix-red); width: 0%; position: relative; border-radius: 2px;}
+        .timeline-progress::after { content: ''; position: absolute; right: -7px; top: -5px; width: 14px; height: 14px; background: var(--netflix-red); border-radius: 50%; }
+        
+        .control-buttons { display: flex; justify-content: space-between; align-items: center; color: white;}
+        .left-controls, .right-controls { display: flex; gap: 30px; align-items: center; }
+        .ctrl-icon { cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center;}
+        .ctrl-icon:hover { transform: scale(1.15); }
+        .ctrl-text { font-size: 16px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px;}
+        .ctrl-text:hover { transform: scale(1.05); }
+
+    </style>
+</head>
+<body>
+
+<div id="app">
+    
+    <!-- 1. INTRO SCREEN -->
+    <div id="intro-screen" class="screen active">
+        <video id="intro-video" src="assets/intro.mp4" autoplay muted playsinline></video>
+    </div>
+
+    <!-- LOADING OVERLAY -->
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- 2. PROFILE SCREEN -->
+    <div id="profile-screen" class="screen">
+        <img src="assets/logotext.png" class="profile-top-logo" alt="Netflix">
+        
+        <h1>Who's watching?</h1>
+        <div class="profiles">
+            <div class="profile" onclick="profileClicked(event, 'Aka')">
+                <div class="profile-vid-container"><video src="assets/video1.mp4" autoplay muted loop playsinline></video></div>
+                <div class="profile-name">Aka</div>
+            </div>
+            <div class="profile" onclick="profileClicked(event, 'Ana')">
+                <div class="profile-vid-container"><video src="assets/video2.mp4" autoplay muted loop playsinline></video></div>
+                <div class="profile-name">Ana</div>
+            </div>
+            <div class="profile" onclick="profileClicked(event, 'Ours')">
+                <div class="profile-vid-container"><video src="assets/video3.mp4" autoplay muted loop playsinline></video></div>
+                <div class="profile-name">Ours</div>
+            </div>
+            <div class="profile" onclick="profileClicked(event, 'Guest')">
+                <div class="profile-vid-container"><video src="assets/video4.mp4" autoplay muted loop playsinline></video></div>
+                <div class="profile-name">Guest</div>
+            </div>
+            <div class="profile" onclick="profileClicked(event, 'Kids')">
+                <div class="profile-vid-container"><video src="assets/video5.mp4" autoplay muted loop playsinline></video></div>
+                <div class="profile-name">Kids</div>
+            </div>
+        </div>
+        <button class="manage-btn" onclick="toggleManage()">MANAGE PROFILES</button>
+    </div>
+
+    <!-- 3. HOME SCREEN -->
+    <div id="home-screen" class="screen">
+        <header id="navbar">
+            <div class="logo"><img src="assets/logotext.png" alt="Netflix" class="nav-logo-img"></div>
+            <div class="nav-links">
+                <a href="#" style="font-weight: 700;">Home</a>
+                <a href="#">Series</a>
+                <a href="#">Films</a>
+                <a href="#">New & Popular</a>
+                <a href="#">My List</a>
+            </div>
+        </header>
+
+        <!-- Hero Section -->
+        <div class="hero">
+            <video id="main-trailer" src="assets/videointi.mp4" loop playsinline></video>
+            <div class="hero-overlay"></div>
+            <div class="hero-content">
+                <h1 class="hero-title">THE ANA & AKA ARCHIVES</h1>
+                <p class="hero-desc">
+                    Not a movie, just a collection of spontaneous moments, late-night conversations, and random days that somehow turned into my favorite memories. No script needed.
+                </p>
+                <div class="btn-group">
+                    <button class="btn btn-play" onclick="playFullscreen('assets/videointi.mp4', 'The Ana & Aka Archives - Pilot')">
+                        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M6 4l15 8-15 8z"/></svg> Play
+                    </button>
+                    <button class="btn btn-info" onclick="openDetail(1)">
+                        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg> More Info
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top 5 Row -->
+        <div class="row top-10-row">
+            <div class="row-title">Top 5 Picks for You Today</div>
+            <div class="cards">
+                <div class="card" onmouseenter="hoverPlay(this)" onmouseleave="hoverPause(this)" onclick="openDetail(1)">
+                    <div class="rank-number">1</div>
+                    <img src="assets/foto1.png" alt="Top 1">
+                    <video src="assets/video1.mp4" loop preload="none"></video>
+                </div>
+                <div class="card" onmouseenter="hoverPlay(this)" onmouseleave="hoverPause(this)" onclick="openDetail(2)">
+                    <div class="rank-number">2</div>
+                    <img src="assets/foto2.png" alt="Top 2">
+                    <video src="assets/video2.mp4" loop preload="none"></video>
+                </div>
+                <div class="card" onmouseenter="hoverPlay(this)" onmouseleave="hoverPause(this)" onclick="openDetail(3)">
+                    <div class="rank-number">3</div>
+                    <img src="assets/foto3.png" alt="Top 3">
+                    <video src="assets/video3.mp4" loop preload="none"></video>
+                </div>
+                <div class="card" onmouseenter="hoverPlay(this)" onmouseleave="hoverPause(this)" onclick="openDetail(4)">
+                    <div class="rank-number">4</div>
+                    <img src="assets/foto4.png" alt="Top 4">
+                    <video src="assets/video4.mp4" loop preload="none"></video>
+                </div>
+                <div class="card" onmouseenter="hoverPlay(this)" onmouseleave="hoverPause(this)" onclick="openDetail(5)">
+                    <div class="rank-number">5</div>
+                    <img src="assets/foto5.png" alt="Top 5">
+                    <video src="assets/video5.mp4" loop preload="none"></video>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dummy Row 1 (Full 10 Items menggunakan Picsum) -->
+        <div class="row">
+            <div class="row-title">Because You Watched Our Story</div>
+            <div class="cards">
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/101/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Midnight Thoughts</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/102/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Coffee Break</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/103/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">City Lights</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/104/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">The Random Trip</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/106/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Lost in Thoughts</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/107/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Late Night Drive</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/108/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Weekend Getaway</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/109/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Sunset Lovers</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/110/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Hidden Gems</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/111/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Our Playlist</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Dummy Row 2 (Full 10 Items menggunakan Picsum) -->
+        <div class="row" style="margin-bottom: 100px;">
+            <div class="row-title">Trending Now</div>
+            <div class="cards">
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/112/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Winter Escape</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/113/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Summer Vibes</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/114/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Rainy Season</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/115/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Purrfect Evening</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/116/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Polaroid Memories</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/117/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Beach Walk</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/118/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">The Old Diner</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/119/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Neon Streets</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/120/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Golden Hour</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+                <div class="card" onclick="openComingSoon()">
+                    <img src="https://picsum.photos/id/121/500/280" alt="Dummy">
+                    <div class="dummy-overlay">
+                        <svg class="svg-icon" style="width:40px;height:40px;" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                        <div class="dummy-title">Festival Night</div><div class="dummy-sub">Coming Soon</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. MODALS -->
+    <!-- Detail Modal -->
+    <div id="detail-modal" class="modal-overlay" onclick="closeModalOnBgClick(event)">
+        <div class="modal-content">
+            <div class="close-modal" onclick="closeModals()">✕</div>
+            <div class="modal-header">
+                <video id="modal-video" src="" autoplay muted loop></video>
+                <div class="modal-header-gradient"></div>
+            </div>
+            <div class="modal-body">
+                <button class="btn btn-play" style="margin-bottom: 30px; padding: 8px 30px;" onclick="playFromModal()">
+                    <svg class="svg-icon" viewBox="0 0 24 24"><path d="M6 4l15 8-15 8z"/></svg> Play
+                </button>
+                <div style="position: relative;">
+                    <div class="modal-meta">
+                        <span class="match">99% Match</span>
+                        <span>2026</span>
+                        <span class="age-rating">16+</span>
+                        <span>1h 44m</span>
+                        <span class="hd-badge">HD</span>
+                    </div>
+                    <h2 id="modal-title" style="margin-bottom: 15px; font-size: 28px; font-weight: 700;">Chapter 1</h2>
+                    <p class="modal-desc" id="modal-desc">
+                        A mysterious event unleashes mind-blowing mayhem at a reunion where nobody is who they seem. Just kidding, it's just us doing random stuff and enjoying the ride.
+                    </p>
+                    <div class="modal-info-right">
+                        <p style="margin-bottom: 10px;">Cast: <span>Ana, Aka</span></p>
+                        <p>Genres: <span>Real Life, Chill, Comedy</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Coming Soon Modal -->
+    <div id="coming-soon-modal" class="modal-overlay" onclick="closeModalOnBgClick(event)">
+        <div class="modal-content" style="max-width: 400px; text-align: center; padding: 50px 20px; background: #181818;">
+            <div class="close-modal" onclick="closeModals()">✕</div>
+            <h2 style="margin-bottom: 15px;">Coming Soon!</h2>
+            <p style="color: #a3a3a3;">Film ini belum rilis bro. Coba klik yang di Top 5 aja ya!</p>
+        </div>
+    </div>
+
+    <!-- 5. FULLSCREEN PLAYER SCREEN -->
+    <div id="player-screen" class="screen">
+        <video id="fullscreen-video" class="player-video" src="" playsinline></video>
+        
+        <div class="player-ui-wrapper">
+            <!-- Top Controls -->
+            <div class="player-header">
+                <div class="back-arrow" onclick="closePlayer()">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                </div>
+                <div class="player-title" id="player-title-display">S1:E1 "The Beginning"</div>
+            </div>
+            
+            <!-- Bottom Controls -->
+            <div class="player-controls">
+                <div class="timeline" id="timeline-container">
+                    <div class="timeline-progress" id="timeline-progress"></div>
+                </div>
+                <div class="control-buttons">
+                    <div class="left-controls">
+                        <!-- Play/Pause -->
+                        <div class="ctrl-icon" onclick="togglePlayPause()" id="play-pause-btn">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                        </div>
+                        <!-- Prev 10 -->
+                        <div class="ctrl-icon" onclick="skip(-10)">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8zm-1.1 11h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09V16zm4.28-1.76c0 .32-.03.6-.1.82-.07.23-.17.42-.3.57-.13.15-.3.26-.49.34-.2.08-.43.12-.68.12-.26 0-.49-.04-.69-.12-.2-.08-.36-.19-.49-.34-.13-.15-.23-.34-.3-.57-.07-.22-.1-.5-.1-.82v-1.4c0-.32.03-.6.1-.82.07-.23.17-.42.3-.57.13-.15.3-.26.49-.34.2-.08.43-.12.69-.12.25 0 .48.04.68.12.2.08.36.19.49.34.13.15.23.34.3.57.07.22.1.5.1.82v1.4zm-1.01-1.48c0-.23-.02-.42-.06-.57-.04-.15-.1-.26-.18-.33-.08-.07-.18-.11-.3-.11-.12 0-.22.04-.3.11-.08-.07-.14.18-.18.33-.04-.15-.06-.34-.06-.57v1.54c0 .23.02.42.06.57.04.15.1.26.18.33.08.07.18.11.3.11.12 0 .22-.04.3-.11.08-.07.14-.18.18-.33.04-.15.06-.34.06-.57v-1.54z"/></svg>
+                        </div>
+                        <!-- Next 10 -->
+                        <div class="ctrl-icon" onclick="skip(10)">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M18 13c0 3.31-2.69 6-6 6s-6-2.69-6-6 2.69-6 6-6v4l5-5-5-5v4c-4.42 0-8 3.58-8 8s3.58 8 8 8 8-3.58 8-8h-2zm-6.1 3h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09V16zm4.28-1.76c0 .32-.03.6-.1.82-.07.23-.17.42-.3.57-.13.15-.3.26-.49.34-.2.08-.43.12-.68.12-.26 0-.49-.04-.69-.12-.2-.08-.36-.19-.49-.34-.13-.15-.23-.34-.3-.57-.07-.22-.1-.5-.1-.82v-1.4c0-.32.03-.6.1-.82.07-.23.17-.42.3-.57.13-.15.3-.26.49-.34.2-.08.43-.12.69-.12.25 0 .48.04.68.12.2.08.36.19.49.34.13.15.23.34.3.57.07.22.1.5.1.82v1.4zm-1.01-1.48c0-.23-.02-.42-.06-.57-.04-.15-.1-.26-.18-.33-.08-.07-.18-.11-.3-.11-.12 0-.22.04-.3.11-.08-.07-.14.18-.18.33-.04-.15-.06-.34-.06-.57v1.54c0 .23.02.42.06.57.04.15.1.26.18.33.08.07.18.11.3.11.12 0 .22-.04.3-.11.08-.07.14-.18.18-.33.04-.15.06-.34.06-.57v-1.54z"/></svg>
+                        </div>
+                        <!-- Volume -->
+                        <div class="ctrl-icon">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                        </div>
+                    </div>
+                    
+                    <!-- Tengah - Episodes -->
+                    <div class="ctrl-text" style="position: absolute; left: 50%; transform: translateX(-50%);">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8 12.5v-9l6 4.5-6 4.5z"/></svg>
+                        Episodes
+                    </div>
+
+                    <div class="right-controls">
+                        <!-- Next Episode -->
+                        <div class="ctrl-text">
+                            Next Episode 
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                        </div>
+                        <!-- Fullscreen -->
+                        <div class="ctrl-icon">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // 1. Intro Logic
+    const introVideo = document.getElementById('intro-video');
+    introVideo.onended = () => {
+        document.getElementById('intro-screen').classList.remove('active');
+        document.getElementById('profile-screen').classList.add('active');
+    };
+
+    // 2. Profile Screen Logic
+    let isManageMode = false;
+    
+    function toggleManage() {
+        isManageMode = !isManageMode;
+        const profiles = document.querySelectorAll('.profile');
+        const btn = document.querySelector('.manage-btn');
+        
+        if (isManageMode) {
+            profiles.forEach(p => p.classList.add('editing'));
+            btn.innerText = 'DONE';
+            btn.style.background = 'white';
+            btn.style.color = 'black';
+        } else {
+            profiles.forEach(p => p.classList.remove('editing'));
+            btn.innerText = 'MANAGE PROFILES';
+            btn.style.background = 'transparent';
+            btn.style.color = '#808080';
+        }
+    }
+
+    function profileClicked(event, profileName) {
+        if (isManageMode) {
+            alert(`Edit mode untuk profil: ${profileName}`);
+        } else {
+            const loadingOverlay = document.getElementById('loading-overlay');
+            loadingOverlay.style.display = 'flex';
+            setTimeout(() => { loadingOverlay.style.opacity = '1'; }, 10);
+
+            setTimeout(() => {
+                document.getElementById('profile-screen').classList.remove('active');
+                document.getElementById('home-screen').classList.add('active');
+                
+                loadingOverlay.style.opacity = '0';
+                setTimeout(() => { loadingOverlay.style.display = 'none'; }, 500);
+
+                const mainTrailer = document.getElementById('main-trailer');
+                mainTrailer.muted = false; 
+                mainTrailer.play().catch(e => console.log("Autoplay issue:", e));
+                
+                window.scrollTo(0, 0); 
+            }, 1500);
+        }
+    }
+
+    // 3. Home Screen Logic
+    window.addEventListener('scroll', () => {
+        const header = document.getElementById('navbar');
+        if (window.scrollY > 50) header.classList.add('scrolled');
+        else header.classList.remove('scrolled');
+    });
+
+    function hoverPlay(cardElement) {
+        const vid = cardElement.querySelector('video');
+        if(vid) {
+            vid.currentTime = 0;
+            vid.muted = false; 
+            vid.play();
+        }
+    }
+    function hoverPause(cardElement) {
+        const vid = cardElement.querySelector('video');
+        if(vid) { vid.pause(); }
+    }
+
+    // 4. Modal Logic
+    let currentVideoSrc = "";
+    let currentTitle = "";
+
+    function openDetail(id) {
+        document.getElementById('main-trailer').pause(); 
+        const modal = document.getElementById('detail-modal');
+        const modalVid = document.getElementById('modal-video');
+        
+        currentVideoSrc = `assets/video${id}.mp4`;
+        modalVid.src = currentVideoSrc;
+        
+        currentTitle = `Chapter ${id}: Our Moment`;
+        document.getElementById('modal-title').innerText = currentTitle;
+        
+        modal.classList.add('active');
+    }
+
+    function openComingSoon() {
+        document.getElementById('coming-soon-modal').classList.add('active');
+    }
+
+    function closeModals() {
+        document.querySelectorAll('.modal-overlay').forEach(el => el.classList.remove('active'));
+        document.getElementById('modal-video').pause(); 
+        document.getElementById('main-trailer').play(); 
+    }
+
+    function closeModalOnBgClick(event) {
+        if(event.target.classList.contains('modal-overlay')) { closeModals(); }
+    }
+
+    // 5. Fullscreen Player Logic
+    const fsVideo = document.getElementById('fullscreen-video');
+    const playPauseBtn = document.getElementById('play-pause-btn');
+
+    const svgPlay = '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>';
+    const svgPause = '<svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+
+    function playFromModal() {
+        closeModals();
+        playFullscreen(currentVideoSrc, currentTitle);
+    }
+
+    function playFullscreen(videoSrc, titleStr) {
+        document.getElementById('main-trailer').pause();
+        
+        document.getElementById('player-title-display').innerText = titleStr;
+        fsVideo.src = videoSrc;
+        
+        document.getElementById('player-screen').classList.add('active');
+        fsVideo.play();
+        playPauseBtn.innerHTML = svgPause;
+    }
+
+    function closePlayer() {
+        fsVideo.pause();
+        fsVideo.src = "";
+        document.getElementById('player-screen').classList.remove('active');
+        document.getElementById('main-trailer').play();
+    }
+
+    function togglePlayPause() {
+        if (fsVideo.paused) {
+            fsVideo.play();
+            playPauseBtn.innerHTML = svgPause;
+        } else {
+            fsVideo.pause();
+            playPauseBtn.innerHTML = svgPlay;
+        }
+    }
+
+    function skip(seconds) { fsVideo.currentTime += seconds; }
+
+    fsVideo.addEventListener('timeupdate', () => {
+        if(fsVideo.duration) {
+            const percentage = (fsVideo.currentTime / fsVideo.duration) * 100;
+            document.getElementById('timeline-progress').style.width = percentage + '%';
+        }
+    });
+
+    document.getElementById('timeline-container').addEventListener('click', function(e) {
+        const rect = this.getBoundingClientRect();
+        const pos = (e.clientX - rect.left) / rect.width;
+        fsVideo.currentTime = pos * fsVideo.duration;
+    });
+
+</script>
+</body>
+</html>
